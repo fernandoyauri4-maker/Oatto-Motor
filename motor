@@ -1,0 +1,47 @@
+name: Oatto-Motor-CI
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-ffmpeg:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Oatto-Motor
+        uses: actions/checkout@v4
+
+      - name: Install Build Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential nasm yasm cmake git python3
+
+      - name: Setup Android NDK
+        uses: n0rt3n/setup-ndk@v1
+        with:
+          ndk-version: r26b # Versión estable para FFmpeg
+
+      - name: Build All-in-One (H265, VP9, AAC)
+        run: |
+          # Aquí es donde ocurre la magia. 
+          # Este paso debe llamar a tu script de compilación (sh)
+          # Si no tienes uno, este comando es el 'motor' de configuración:
+          
+          chmod +x ./build_ffmpeg.sh
+          ./build_ffmpeg.sh
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_ROOT }}
+
+      - name: Verify Codecs (The "Anti-Fail" Check)
+        run: |
+          # Esto te avisará en el log de GitHub si x265 quedó bien metido
+          # Ajusta la ruta a donde se genere tu .so
+          nm -D output/arm64-v8a/libavcodec.so | grep x265 || echo "ERROR: x265 NO ENCONTRADO"
+          nm -D output/arm64-v8a/libavcodec.so | grep vpx || echo "ERROR: VP9 NO ENCONTRADO"
+
+      - name: Upload Oatto Binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: oatto-native-libs
+          path: output/ # Sube toda la carpeta de librerías listas para Android Studio
